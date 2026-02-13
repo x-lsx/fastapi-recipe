@@ -29,13 +29,13 @@ class ProductService:
                 status_code=status.HTTP_404_NOT_FOUND, detail="Продукт не найден")
         return ProductResponse.model_validate(product)
 
-    async def get_product_by_name(self, name: str) -> ProductResponse:
+    async def get_product_by_name(self, search_name: Optional[str]) -> List[ProductResponse]:
         """Возвращает продукт по его названию."""
-        product = await self.product_repository.get_by_name(name)
+        product = await self.product_repository.get_products_by_search(search_name)
         if not product:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND, detail="Продукт не найден")
-        return ProductResponse.model_validate(product)
+        return [ProductResponse.model_validate(product) for product in product] if product else []
     
     async def get_product_by_slug(self, slug: str) -> ProductResponse:
         """Возвращает продукт по его слагу."""

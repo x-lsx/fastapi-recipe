@@ -21,6 +21,10 @@ async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
     service = UserService(db)
     return await service.register_user(user_data)
 
+@router.get("/profile", response_model=UserResponse)
+async def read_current_user(current_user=Depends(get_current_user)):
+    """Получение данных текущего пользователя"""
+    return current_user
 
 @router.get("/{user_id}", response_model=UserResponse, status_code=status.HTTP_200_OK)
 async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
@@ -28,7 +32,8 @@ async def get_user(user_id: int, db: AsyncSession = Depends(get_db)):
     return await service.get_user_by_id(user_id)
 
 
-@router.get("/profile", response_model=UserResponse, status_code=status.HTTP_200_OK)
-async def get_profile(current_user = Depends(get_current_user)):
-    return current_user
+# @router.get("/profile", response_model=UserResponse, status_code=status.HTTP_200_OK)
+# async def get_profile(current_user = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+#     service = UserService(db)
+#     return await service.get_user_by_id(current_user.id)
 

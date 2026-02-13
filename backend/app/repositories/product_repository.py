@@ -1,6 +1,8 @@
 from typing import Optional
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from typing import Optional
+
 
 from ..models.ingredient import Product
 
@@ -22,6 +24,14 @@ class ProductRepository:
         """Возвращает продукт по его слагу."""
         result = await self.db.execute(select(Product).where(Product.slug == slug))
         return result.scalar_one_or_none()
+    
+    async def get_products_by_search(self, search: Optional[str]) -> list[Product]:
+        """Возвращает продукты по поисковому запросу."""
+        query = select(Product)
+        if search:
+            query = query.where(Product.name.ilike(f"%{search}%"))
+        result = await self.db.execute(query)
+        return result.scalars().all()
     
     async def get_all(self) -> list[Product]:
         """Возвращает все продукты."""

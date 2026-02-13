@@ -31,7 +31,7 @@ class UserService:
                                 detail="Неверное имя пользователя или пароль")
 
         token = create_access_token(
-            data={"sub": user.username, "user_id": int(user.id)})
+            data={"sub": user.username, "user_id": user.id})
         refresh_token = create_refresh_token(
             data={"sub": user.username, "user_id": user.id})
         return {"access_token": token, "refresh_token": refresh_token, "token_type": "Bearer"}
