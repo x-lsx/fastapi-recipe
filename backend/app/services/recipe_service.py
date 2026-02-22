@@ -2,19 +2,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from fastapi import status, HTTPException
 from typing import Optional, List
 from slugify import slugify
+from sqlalchemy import insert
 
 from ..models.step import RecipeStep
-from ..models.recipe import Recipe
+from ..models.recipe import Recipe, recipe_categories
 from ..models.recipe_ingredient import RecipeIngredient
 from ..schemas.recipe import RecipeResponse, RecipeCreate, RecipeCardResponse, RecipeDetailResponse
 from ..repositories.recipe_repository import RecipeRepository
-
+from ..repositories.recipe_category_repository import RecipeCategoryRepository
 
 class RecipeService:
     def __init__(self, db: AsyncSession):
         self.db = db
         self.recipe_repository = RecipeRepository(db)
-
+        self.category_repository = RecipeCategoryRepository(db)
         self.RECIPE_NOT_FOUND = HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="Рецепт не найден."
         )
@@ -57,12 +58,12 @@ class RecipeService:
     async def create_recipe(self, author_id: int, recipe_data: RecipeCreate) -> RecipeResponse:
         """Создать новый рецепт с ингредиентами и шагами."""
         slug = await self._generate_slug(recipe_data.title)
-        
+
         recipe = Recipe(
             title=recipe_data.title,
             slug=slug,
             description=recipe_data.description,
-            category_id=recipe_data.category_id,
+            image_url=recipe_data.image_url,
             is_vegetarian=recipe_data.is_vegetarian,
             author_id=author_id,
         )
@@ -90,11 +91,27 @@ class RecipeService:
                     image_url=step.image_url,
                 )
                 self.db.add(new_step)
-            
+        if recipe_data.categories:
+            category_ids = await self.category_repository.get_by_ids(recipe_data.categories)
+            found_category_ids = {category.id for category in category_ids}
+            missing_category_ids = set(recipe_data.categories) - found_category_ids
+            if missing_category_ids:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Категории с ID {missing_category_ids} не найдены."
+                )
+            for cat in category_ids:
+                    await self.db.execute(
+                        insert(recipe_categories).values(
+                            recipe_id=recipe.id,
+                            category_id=cat.id
+                        )
+                    )
         await self.db.commit()
-        
-        # Переезагружаем рецепт со всеми связями через selectinload
         recipe = await self.recipe_repository.get_by_id_full(recipe.id)
+        if not recipe:
+            raise HTTPException(500, "Не удалось загрузить созданный рецепт")
+        
         return RecipeResponse.model_validate(recipe)
     
     async def get_cards(self, category_slug: Optional[str],

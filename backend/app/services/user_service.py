@@ -14,7 +14,7 @@ class UserService:
         self.db = db
         self.user_repository = UserRepository(db)
 
-    async def register_user(self, user_data: UserCreate) -> UserResponse:
+    async def register_user(self, user_data: UserCreate) -> dict:
         username_exists = await self.user_repository.get_by_username(user_data.username)
         if username_exists:
             raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST,
@@ -22,7 +22,11 @@ class UserService:
         user_dict = user_data.model_dump(exclude={"password"})
         user_dict["hashed_password"] = hashed_password(user_data.password)
         new_user = await self.user_repository.create(user_dict)
-        return UserResponse.model_validate(new_user)
+        token = create_access_token(
+            data={"sub": new_user.username, "user_id": new_user.id})
+        refresh_token= create_refresh_token(
+            data={"sub": new_user.username, "user_id": new_user.id})
+        return {"access_token": token, "refresh_token": refresh_token, "token_type": "Bearer"}
 
     async def login_user(self, user_data: UserLogin) -> str:
         user = await self.user_repository.get_by_username(user_data.username)

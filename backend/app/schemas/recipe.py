@@ -10,20 +10,15 @@ from .pagination import PaginationParams
 
 class Category(BaseModel):
     name: str = Field(..., max_length=100, description="Название категории рецепта")
-
+    slug: str = Field(..., max_length=100, description="Уникальный слаг категории рецепта")
     
 class CategoryCreate(Category):
     pass
 
-class CategoryUpdate(Category):
+class CategoryUpdate(BaseModel):
     name: Optional[str] = Field(None, max_length=100, description="Название категории рецепта")
     slug: Optional[str] = Field(None, max_length=100, description="Уникальный слаг категории рецепта")
-    
-class CategoryResponse(Category):
-    id: int
-    slug: str = Field(..., max_length=100, description="Уникальный слаг категории рецепта")
-    
-    model_config = ConfigDict(from_attributes=True)
+
 
 
 class RecipeIngredientCreate(BaseModel):
@@ -39,36 +34,41 @@ class RecipeStepCreate(BaseModel):
 class RecipeCreate(BaseModel):
     title: str = Field(..., min_length=3, max_length=150)
     description: Optional[str] = None
-    category_id: int
+    image_url: Optional[str] = None
     is_vegetarian: bool = False
     
     ingredients: List[RecipeIngredientCreate] = Field(..., min_items=1)  
     steps: List[RecipeStepCreate] = Field(..., min_items=1)  
+    categories: List[int] = Field(..., description="Список ID категорий рецепта")
 
 
+    
 class RecipeCardResponse(BaseModel):
-    """Краткая информация о рецепте для карточки."""
     id: int
     title: str
     slug: str
     is_vegetarian: bool
-    category_id: int
+    author_id: int
     image_url: Optional[str] = None
     
+    model_config = ConfigDict(from_attributes=True)
+    
+class CategoryResponse(Category):
+    id: int
     model_config = ConfigDict(from_attributes=True)
 
 
 class RecipeDetailResponse(BaseModel):
-    """Полная информация о рецепте."""
     id: int
     title: str
     slug: str
     description: Optional[str]
-    category_id: int
+    image_url: Optional[str] = None
     is_vegetarian: bool
     created_at: datetime
-    author_id: int
+    author: UserResponse
     
+    categories: List[CategoryResponse] = []
     ingredients: List[RecipeIngredientResponse] = Field(alias="recipe_ingredients")
     steps: List[StepResponse]
     
@@ -81,7 +81,6 @@ class RecipeResponse(RecipeDetailResponse):
 
 
 class RecipeListResponse(BaseModel):
-    """Ответ с пагинированным списком рецептов."""
     recipes: List[RecipeCardResponse]
     meta: PaginationParams
     

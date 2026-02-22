@@ -16,7 +16,7 @@ async def login(user_data: UserLogin, db: AsyncSession = Depends(get_db)
     service = UserService(db)
     return await service.login_user(user_data)
 
-@router.post("/register", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
+@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
 async def register(user_data: UserCreate, db: AsyncSession = Depends(get_db)):
     service = UserService(db)
     return await service.register_user(user_data)

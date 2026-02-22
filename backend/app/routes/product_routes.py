@@ -11,13 +11,14 @@ from ..models.user import User
 router = APIRouter(prefix="/products", tags=["products"])
 
 
-
 @router.get("/", response_model=list[ProductResponse], status_code=status.HTTP_200_OK)
-async def get_products_by_search(
-    search_name: Optional[str],
+async def get_products(
+    search_name: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     product_service = ProductService(db)
+    if not search_name:
+        return await product_service.get_all_products()
     return await product_service.get_product_by_name(search_name=search_name)
 
 @router.post("/new", response_model=ProductResponse, status_code=status.HTTP_201_CREATED)

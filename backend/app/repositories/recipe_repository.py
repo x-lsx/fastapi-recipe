@@ -1,12 +1,12 @@
-from typing import Optional
-from sqlalchemy.ext.asyncio import AsyncSession
+from typing import List, Optional
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..models.recipe import Recipe
-from ..models.recipe_ingredient import RecipeIngredient
+from ..models.recipe import Category
 from ..models.step import RecipeStep
-
+from ..models.recipe_ingredient import RecipeIngredient
 
 class RecipeRepository:
     def __init__(self, db: AsyncSession):
@@ -17,11 +17,13 @@ class RecipeRepository:
         result = await self.db.execute(select(Recipe).where(Recipe.id == recipe_id))
         return result.scalar_one_or_none()
 
+
+
     async def get_by_id_full(self, recipe_id: int) -> Optional[Recipe]:
         """Возвращает полный рецепт по ID со всеми связями."""
         query = select(Recipe).where(Recipe.id == recipe_id).options(
             selectinload(Recipe.author),
-            selectinload(Recipe.category),
+            selectinload(Recipe.categories),
             selectinload(Recipe.recipe_ingredients).selectinload(
                 RecipeIngredient.product),
             selectinload(Recipe.recipe_ingredients).selectinload(
@@ -45,7 +47,7 @@ class RecipeRepository:
         """Возвращает полный рецепт по слагу со всеми связями."""
         query = select(Recipe).where(Recipe.slug == slug).options(
             selectinload(Recipe.author),
-            selectinload(Recipe.category),
+            selectinload(Recipe.categories),
             selectinload(Recipe.recipe_ingredients).selectinload(
                 RecipeIngredient.product),
             selectinload(Recipe.recipe_ingredients).selectinload(
@@ -64,7 +66,7 @@ class RecipeRepository:
         """Возвращает все рецепты со всеми связями."""
         query = select(Recipe).options(
             selectinload(Recipe.author),
-            selectinload(Recipe.category),
+            selectinload(Recipe.categories),
             selectinload(Recipe.recipe_ingredients).selectinload(
                 RecipeIngredient.product),
             selectinload(Recipe.recipe_ingredients).selectinload(
@@ -102,15 +104,33 @@ class RecipeRepository:
         await self.db.commit()
         return True
 
-    async def get_cards(self, category_slug: Optional[str], search_query: Optional[str], limit: int, offset: int) -> list[Recipe]:
+    async def get_cards(
+        self,
+        category_slug: Optional[str],
+        search_query: Optional[str],
+        limit: int,
+        offset: int
+    ) -> list[Recipe]:
         """Возвращает рецепты-карточки с пагинацией и фильтрацией по категории."""
-        query = select(Recipe).options(
-            selectinload(Recipe.category)).order_by(Recipe.id.desc())
+        query = (
+            select(Recipe)
+            .options(
+                selectinload(Recipe.categories)           
+            )
+            .order_by(Recipe.created_at.desc())           
+            )
+
         if category_slug:
-            query = query.where(Recipe.category.has(slug=category_slug))
+            query = query.where(
+                Recipe.categories.any(Category.slug == category_slug)
+            )
+
         if search_query:
-            query = query.where(Recipe.title.ilike(f"%{search_query}%"))
+            query = query.where(
+                Recipe.title.ilike(f"%{search_query}%")
+            )
 
         query = query.limit(limit).offset(offset)
+
         result = await self.db.execute(query)
         return result.scalars().all()
